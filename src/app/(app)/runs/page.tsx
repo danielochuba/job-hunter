@@ -1,13 +1,13 @@
 "use client";
 
-import { CircleCheck, CircleX, History, LoaderCircle, Play, Wand2 } from "lucide-react";
+import { Ban, CircleCheck, CircleX, History, LoaderCircle, Play, Wand2 } from "lucide-react";
 import * as React from "react";
 
 import { EmptyState, PageHeader } from "@/components/app/bits";
 import { RunProgress } from "@/components/app/run-watch";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardContent, Skeleton } from "@/components/ui/primitives";
-import { useRun, useRuns, useStartRun } from "@/lib/api/hooks";
+import { isRunActive, useRun, useRuns, useStartRun } from "@/lib/api/hooks";
 import type { Run } from "@/lib/api/types";
 import { cn, formatDate, money, timeAgo, titleCase } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ function duration(r: Run) {
 function StatusIcon({ status }: { status: Run["status"] }) {
   if (status === "succeeded") return <CircleCheck className="size-4 text-success" />;
   if (status === "failed") return <CircleX className="size-4 text-destructive" />;
+  if (status === "cancelled") return <Ban className="size-4 text-muted-foreground" />;
   return <LoaderCircle className="size-4 animate-spin text-primary" />;
 }
 
@@ -30,7 +31,7 @@ function RunLog({ id }: { id: number }) {
   if (!run) return <Skeleton className="h-40" />;
   return (
     <div className="flex flex-col gap-3">
-      {run.status === "running" && <RunProgress run={run} />}
+      {isRunActive(run) && <RunProgress run={run} />}
       {run.error && <p className="rounded-md bg-destructive/10 p-2 text-sm text-destructive">{run.error}</p>}
       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
         <span>Trigger: {run.trigger}</span>·<span>LLM cost: {money(run.cost_usd, 4)}</span>
@@ -68,7 +69,10 @@ export default function RunsPage() {
                   <span className="w-24 font-medium">{titleCase(r.kind)}</span>
                   <Badge variant="outline">{r.trigger}</Badge>
                   <span className="hidden min-w-0 flex-1 truncate text-muted-foreground sm:block">
-                    {r.status === "failed" ? r.error : r.progress?.label || (r.status === "succeeded" ? `${r.log_lines ?? 0} log lines` : "…")}
+                    {r.status === "failed" ? r.error
+                      : r.status === "cancelled" ? "Stopped"
+                      : r.cancel_requested ? "Stopping…"
+                      : r.progress?.label || (r.status === "succeeded" ? `${r.log_lines ?? 0} log lines` : "…")}
                   </span>
                   <span className="ml-auto font-mono text-xs text-muted-foreground tabular">{duration(r)}</span>
                   <span className="w-28 text-right text-xs text-muted-foreground" title={formatDate(r.started_at, "PPpp")}>{timeAgo(r.started_at)}</span>

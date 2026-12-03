@@ -79,9 +79,10 @@ export const useRuns = () => useQuery({ queryKey: keys.runs, queryFn: () => api.
 export const useActiveRuns = () =>
   useQuery({ queryKey: keys.activeRuns, queryFn: () => api.get<Run[]>("/runs/active"),
              refetchInterval: (q) => ((q.state.data?.length ?? 0) > 0 ? 2000 : 10_000) });
+export const isRunActive = (run?: Pick<Run, "status"> | null) => !!run && (run.status === "queued" || run.status === "running");
 export const useRun = (id: number | null) =>
   useQuery({ queryKey: keys.run(id ?? 0), queryFn: () => api.get<Run>(`/runs/${id}`), enabled: !!id,
-             refetchInterval: (q) => (q.state.data && ["succeeded", "failed"].includes(q.state.data.status) ? false : 1500) });
+             refetchInterval: (q) => (q.state.data && !isRunActive(q.state.data) ? false : 1500) });
 
 export const useCVs = () => useQuery({ queryKey: keys.cvs, queryFn: () => api.get<CVSummary[]>("/cvs") });
 export const useCV = (id: number) => useQuery({ queryKey: keys.cv(id), queryFn: () => api.get<CVDetail>(`/cvs/${id}`), enabled: id > 0 });
@@ -107,6 +108,19 @@ export function useStartRun() {
       toast.success(`${kind[0].toUpperCase()}${kind.slice(1)} started`, { description: "Progress shows in the top bar." });
       qc.invalidateQueries({ queryKey: keys.activeRuns });
       qc.invalidateQueries({ queryKey: keys.runs });
+    },
+  });
+}
+
+/** Ask a run to stop. A queued run ends at once; a running one at its next checkpoint (usually a few seconds). */
+export function useCancelRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.post<Run>(`/runs/${id}/cancel`, {}),
+    onError: errorToast,
+    onSuccess: (_, id) => {
+      qc.invalidateQueries({ queryKey: keys.run(id) });
+      qc.invalidateQueries({ queryKey: keys.runs });  // also matches ["runs", "active"]
     },
   });
 }

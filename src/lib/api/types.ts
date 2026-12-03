@@ -158,7 +158,9 @@ export interface PrepPack {
 export interface Run {
   id: number;
   kind: string;
-  status: "queued" | "running" | "succeeded" | "failed";
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  /** Stop was clicked; a running run ends at its next checkpoint. */
+  cancel_requested?: boolean;
   params: Record<string, unknown>;
   progress: { done: number; total: number; label?: string };
   result?: Record<string, unknown> | null;

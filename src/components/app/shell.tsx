@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell, Briefcase, ChartColumn, Coins, Crosshair, FileText, History, LayoutDashboard, LoaderCircle, LogOut, Monitor, Moon,
-  PanelLeft, Search, Settings, SquareKanban, Sun, User,
+  PanelLeft, Search, Settings, Square, SquareKanban, Sun, User,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/overlays";
 import { Kbd } from "@/components/ui/primitives";
 import { api } from "@/lib/api/client";
-import { keys, useActiveRuns, useMe, useNotifications, useStats } from "@/lib/api/hooks";
+import { keys, useActiveRuns, useCancelRun, useMe, useNotifications, useStats } from "@/lib/api/hooks";
 import { AUTH_DISABLED, supabase } from "@/lib/supabase/client";
 import { cn, initials, timeAgo, titleCase } from "@/lib/utils";
 
@@ -95,16 +95,28 @@ function Sidebar({ collapsed }: { collapsed: boolean }) {
 
 function RunPill() {
   const { data: active } = useActiveRuns();
+  const cancel = useCancelRun();
   const run = active?.[0];
   if (!run) return null;
   const { done, total, label } = run.progress || { done: 0, total: 0 };
+  const stopping = !!run.cancel_requested || (cancel.isPending && cancel.variables === run.id);
   return (
-    <Link href="/runs" className="hidden items-center gap-2 rounded-full border bg-card py-1 pr-3 pl-2 text-xs shadow-xs sm:flex">
-      <LoaderCircle className="size-3.5 animate-spin text-primary" />
-      <span className="font-medium">{titleCase(run.kind)}</span>
-      <span className="max-w-48 truncate text-muted-foreground">{label || "running"}{total ? ` · ${done}/${total}` : ""}</span>
-      {active.length > 1 && <span className="text-muted-foreground">+{active.length - 1}</span>}
-    </Link>
+    <div className="hidden items-center rounded-full border bg-card text-xs shadow-xs sm:flex">
+      <Link href="/runs" className="flex items-center gap-2 py-1 pr-2 pl-2">
+        <LoaderCircle className="size-3.5 animate-spin text-primary" />
+        <span className="font-medium">{titleCase(run.kind)}</span>
+        <span className="max-w-48 truncate text-muted-foreground">
+          {stopping ? "stopping…" : label || "running"}{total ? ` · ${done}/${total}` : ""}
+        </span>
+        {active.length > 1 && <span className="text-muted-foreground">+{active.length - 1}</span>}
+      </Link>
+      <Tooltip content={stopping ? "Stopping…" : `Stop ${run.kind}`}>
+        <button type="button" onClick={() => cancel.mutate(run.id)} disabled={stopping} aria-label={`Stop ${run.kind}`}
+          className="mr-1 flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40">
+          <Square className="size-2.5 fill-current" />
+        </button>
+      </Tooltip>
+    </div>
   );
 }
 

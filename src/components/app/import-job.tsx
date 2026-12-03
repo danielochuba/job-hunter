@@ -35,6 +35,7 @@ export function ImportJobProvider({ children }: { children: React.ReactNode }) {
       if (id) router.push(`/jobs/${id}`);
     },
     onFail: () => { setRunId(null); setPaste(true); },
+    onCancel: () => setRunId(null),
   });
 
   const show = React.useCallback((initial?: string) => {
